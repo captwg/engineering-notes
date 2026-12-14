@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>跑到 1:10:00，算达线吗？从路跑赛事通谈软件工程 | 开发札记</title><meta name="description" content="用直通线比较、赛事报名期限和离线测试，回顾路跑赛事通的需求分析、模块设计和人机协作。"><style>
+*{box-sizing:border-box}body{margin:0;color:#193447;background:#fafaf6;font:17px/1.95 system-ui,sans-serif}main,header,footer{max-width:770px;margin:auto;padding:25px}header,footer{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #cad6d7}small,footer{font:14px/1.6 system-ui;color:#50666c}h1{font:700 clamp(32px,6vw,48px)/1.35 'Songti SC',serif;margin:12px 0 20px}h2{font-size:24px;line-height:1.5;margin:42px 0 12px}a,b{color:#006653}a{text-underline-offset:4px}p{margin:12px 0}aside{padding:20px;background:#e1f1e9;margin:25px 0;font-size:16px}label{display:block;font-weight:700}input{width:100%;accent-color:#006653}output{font-size:21px;font-weight:700}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{font-size:16px;text-align:left;border-bottom:1px solid #ccd9d6;padding:8px 3px}footer{border-top:1px solid #cad6d7;border-bottom:0}</style></head>
+<body><header><b>开发札记</b><a href="https://captwg.github.io/road-race-guide/">访问路跑赛事通 ↗</a></header><main><article><small>软件工程实践　/　王奕文　/　2026 年 12 月 14 日</small>
+<h1>跑到 1:10:00，算达线吗？</h1>
+<p>假设一位跑者把半马成绩从 1 小时 20 分改为 1 小时 10 分。他打开路跑赛事通，看到无锡马拉松的男子半马直通线也是 1 小时 10 分。页面写着“已达线，快 0:00”。计算结果是对的，这句话却让人怀疑是不是还得再快一秒。</p>
+<p>在整理课程版时，我给相等的情况单独加了一句话“刚好达线”。这次修改很小，却把需求、设计、实现和测试串在了一起。下面的滑块模拟这条规则，只比较用时，不判断参赛资格。</p>
+<aside><label for="seconds">试一试　将半马成绩前后拨动几秒</label><input id="seconds" type="range" min="-5" max="5" step="1" value="0"><output id="value" for="seconds" aria-live="polite">1:10:00　刚好达线</output><br><small>示例标准为 1:10:00。实际成绩有效期、赛事认证及名额限制以组委会规程为准。</small></aside>
+<h2>把“帮我选比赛”写成可验收的需求</h2>
+<p>一场比赛的规程、路线和抽签公告经常分散在不同页面。跑者真正要决定的是，哪些比赛值得继续看，哪一场来得及报名，自己的成绩适合走哪条通道。我把这三个问题写成具体操作，让每一步都有可观察的结果。</p>
+<p>例如，跑者搜索“无锡”后，可以查看路线并关注。退出详情，搜索词应该保留。刷新页面后，关注仍应出现在“我的”里。这两个“保留”对应不同的生命周期。前一个只需要在页面切换时记住状态，后一个要在浏览器关闭或刷新后还能读回来。</p>
+<h2>同一条规则只算一次</h2>
+<p>详情页和直通列表都要比较成绩。如果分别写判断，一处把相等算达线，另一处只接受严格小于，同一个人就会看到两个答案。我在设计中把时间换算、选取标准和比较放进共享的赛事规则模块，页面只负责读档案和展示。</p>
+<table><thead><tr><th>项目</th><th>示例用时</th><th>参考线</th><th>用时减标准</th></tr></thead><tbody><tr><td>男子全马</td><td>2:59:00</td><td>2:30:00</td><td>+29 分</td></tr><tr><td>男子半马</td><td>1:20:00</td><td>1:10:00</td><td>+10 分</td></tr></tbody></table>
+<p>当规程允许两个项目任选其一时，先把每项用时换成秒，减去对应标准，再取最小的有符号差值。上表中半马更接近，所以显示还差 10 分钟。如果全马已经快 2 分、半马只慢 1 分，绝对值最小的反而是未达线的半马。把这个反例写出来，才能说清为什么要保留正负号。</p>
+<p>另外，按年龄分组的比赛还有一个容易忽略的问题。空年龄若直接套第一组，系统能给出很精确的差值，却可能选错了线。课程版先提示填写年龄。对只公布文字条件的比赛，则把判断留给阅读规程的跑者。</p>
+<h2>用明天的日期测试今天的页面</h2>
+<p>录制或演示时最容易失效的是报名入口。12 月能点的按钮，到 1 月可能已经消失。我保留了一份标明日期的赛事快照，让浏览器测试把时钟固定在 2027 年 1 月 5 日下午两点。此时无锡应隐藏报名入口，桂林站仍能展示官方渠道并生成日历文件。</p>
+<p>测试还会检查日历里的时间。桂林站的示例截止时间为北京时间 3 月 1 日 23:59，文件中应写成当天 15:59 的协调世界时。看到文件下载成功只能证明浏览器生成了文件，用户还要自行导入，日历应用才能管理提醒。</p>
+<h2>让 AI 提供能被推翻的答案</h2>
+<p>这次整理中，我用 Codex 辅助提取页面逻辑、绘制模型并编写测试。一次移除访问统计界面的改动连带删掉了导航容器，18 项规则测试依然通过，打开首页却失败了。浏览器测试补上了这处盲点。修复后，11 组页面检查跑完，包括修改成绩、跨刷新保留关注和下载日历。</p>
+<p>这个例子也改变了我看待验收的方式。以后每当工具说“已经完成”，我都想追问一句，哪一个用户动作证明了它？对这次改动，答案很具体。把半马成绩拨到 1:10:01，页面应显示还差一秒。往回拨一秒，应该看到“刚好达线”。</p>
+</article></main><footer>开发札记 · 工程实践 01<a href="#">回到顶部 ↑</a></footer>
+<script>const slider=document.querySelector('input'),out=document.querySelector('output');slider.oninput=()=>{const x=Number(slider.value),t=4200+x;out.value='1:'+String(Math.floor(t/60)%60).padStart(2,'0')+':'+String(t%60).padStart(2,'0')+'　'+(x===0?'刚好达线':x>0?'还差 '+x+' 秒':'已达线，快 '+(-x)+' 秒')}</script></body></html>
