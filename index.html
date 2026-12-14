@@ -1,24 +1,33 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>跑到 1:10:00，算达线吗？从路跑赛事通谈软件工程 | 开发札记</title><meta name="description" content="用直通线比较、赛事报名期限和离线测试，回顾路跑赛事通的需求分析、模块设计和人机协作。"><style>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>跑了 3 小时 02 分，能直通厦马吗？我做「路跑赛事通」的经历 | 开发札记</title><meta name="description" content="从路跑赛事通一次选错年龄组的直通成绩比较，回顾需求分析、软件设计和边界测试。"><style>
 *{box-sizing:border-box}body{margin:0;color:#193447;background:#fafaf6;font:17px/1.95 system-ui,sans-serif}main,header,footer{max-width:770px;margin:auto;padding:25px}header,footer{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #cad6d7}small,footer{font:14px/1.6 system-ui;color:#50666c}h1{font:700 clamp(32px,6vw,48px)/1.35 'Songti SC',serif;margin:12px 0 20px}h2{font-size:24px;line-height:1.5;margin:42px 0 12px}a,b{color:#006653}a{text-underline-offset:4px}p{margin:12px 0}aside{padding:20px;background:#e1f1e9;margin:25px 0;font-size:16px}label{display:block;font-weight:700}input{width:100%;accent-color:#006653}output{font-size:21px;font-weight:700}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{font-size:16px;text-align:left;border-bottom:1px solid #ccd9d6;padding:8px 3px}footer{border-top:1px solid #cad6d7;border-bottom:0}</style></head>
-<body><header><b>开发札记</b><a href="https://captwg.github.io/road-race-guide/">访问路跑赛事通 ↗</a></header><main><article><small>软件工程实践　/　王奕文　/　2026 年 12 月 14 日</small>
-<h1>跑到 1:10:00，算达线吗？</h1>
-<p>假设一位跑者把半马成绩从 1 小时 20 分改为 1 小时 10 分。他打开路跑赛事通，看到无锡马拉松的男子半马直通线也是 1 小时 10 分。页面写着“已达线，快 0:00”。计算结果是对的，这句话却让人怀疑是不是还得再快一秒。</p>
-<p>在整理课程版时，我给相等的情况单独加了一句话“刚好达线”。这次修改很小，却把需求、设计、实现和测试串在了一起。下面的滑块模拟这条规则，只比较用时，不判断参赛资格。</p>
-<aside><label for="seconds">试一试　将半马成绩前后拨动几秒</label><input id="seconds" type="range" min="-5" max="5" step="1" value="0"><output id="value" for="seconds" aria-live="polite">1:10:00　刚好达线</output><br><small>示例标准为 1:10:00。实际成绩有效期、赛事认证及名额限制以组委会规程为准。</small></aside>
-<h2>把“帮我选比赛”写成可验收的需求</h2>
-<p>一场比赛的规程、路线和抽签公告经常分散在不同页面。跑者真正要决定的是，哪些比赛值得继续看，哪一场来得及报名，自己的成绩适合走哪条通道。我把这三个问题写成具体操作，让每一步都有可观察的结果。</p>
-<p>例如，跑者搜索“无锡”后，可以查看路线并关注。退出详情，搜索词应该保留。刷新页面后，关注仍应出现在“我的”里。这两个“保留”对应不同的生命周期。前一个只需要在页面切换时记住状态，后一个要在浏览器关闭或刷新后还能读回来。</p>
-<h2>同一条规则只算一次</h2>
-<p>详情页和直通列表都要比较成绩。如果分别写判断，一处把相等算达线，另一处只接受严格小于，同一个人就会看到两个答案。我在设计中把时间换算、选取标准和比较放进共享的赛事规则模块，页面只负责读档案和展示。</p>
-<table><thead><tr><th>项目</th><th>示例用时</th><th>参考线</th><th>用时减标准</th></tr></thead><tbody><tr><td>男子全马</td><td>2:59:00</td><td>2:30:00</td><td>+29 分</td></tr><tr><td>男子半马</td><td>1:20:00</td><td>1:10:00</td><td>+10 分</td></tr></tbody></table>
-<p>当规程允许两个项目任选其一时，先把每项用时换成秒，减去对应标准，再取最小的有符号差值。上表中半马更接近，所以显示还差 10 分钟。如果全马已经快 2 分、半马只慢 1 分，绝对值最小的反而是未达线的半马。把这个反例写出来，才能说清为什么要保留正负号。</p>
-<p>另外，按年龄分组的比赛还有一个容易忽略的问题。空年龄若直接套第一组，系统能给出很精确的差值，却可能选错了线。课程版先提示填写年龄。对只公布文字条件的比赛，则把判断留给阅读规程的跑者。</p>
-<h2>用明天的日期测试今天的页面</h2>
-<p>录制或演示时最容易失效的是报名入口。12 月能点的按钮，到 1 月可能已经消失。我保留了一份标明日期的赛事快照，让浏览器测试把时钟固定在 2027 年 1 月 5 日下午两点。此时无锡应隐藏报名入口，桂林站仍能展示官方渠道并生成日历文件。</p>
-<p>测试还会检查日历里的时间。桂林站的示例截止时间为北京时间 3 月 1 日 23:59，文件中应写成当天 15:59 的协调世界时。看到文件下载成功只能证明浏览器生成了文件，用户还要自行导入，日历应用才能管理提醒。</p>
-<h2>让 AI 提供能被推翻的答案</h2>
-<p>这次整理中，我用 Codex 辅助提取页面逻辑、绘制模型并编写测试。一次移除访问统计界面的改动连带删掉了导航容器，18 项规则测试依然通过，打开首页却失败了。浏览器测试补上了这处盲点。修复后，11 组页面检查跑完，包括修改成绩、跨刷新保留关注和下载日历。</p>
-<p>这个例子也改变了我看待验收的方式。以后每当工具说“已经完成”，我都想追问一句，哪一个用户动作证明了它？对这次改动，答案很具体。把半马成绩拨到 1:10:01，页面应显示还差一秒。往回拨一秒，应该看到“刚好达线”。</p>
+<body><header><b>开发札记</b><a href="https://captwg.github.io/road-race-guide/">访问路跑赛事通 ↗</a></header><main><article><small>软件工程实践　/　2026 年 12 月 14 日</small>
+<h1>跑了 3 小时 02 分，能直通厦马吗？我做「路跑赛事通」的经历</h1>
+<p>十月写《我对软件工程的理解》时，我举了一个校园活动报名的例子。假如名额已经满了，还有人点报名，系统该怎么办？两个月后，我做了一个和报名有关的网站，发现跑者的难题出现得更早。跑者连报名页面都没打开，就得先弄清楚，自己能走哪种报名通道。</p>
+<p>拿厦门马拉松举个例子。假设一名男跑者全马最好成绩是 3 小时 02 分，他想知道，凭这个成绩能不能申请直通？</p>
+<p>他还没填年龄，旧版程序就告诉他“还差两分钟”。</p>
+<h2>一张赛历能帮跑者走多远</h2>
+<p>做「路跑赛事通」，是因为挑一场比赛要查的资料实在太散。赛历能告诉我哪天、在哪座城市跑。想知道路线有没有很多折返，得翻路线图。想估计抽签有多难，得找往年的中签公告。至于能不能凭成绩申请直通，也就是走一条有机会免去普通抽签的通道，还得逐场读报名规程。</p>
+<p>我把这些信息放进同一个网站。跑者可以按城市、距离和地区筛选，点进详情看路线、报名时间和往届数据，再把想跑的比赛加入关注。做到这一步，找资料方便了，可只要连着看几场比赛，跑者还得把同一个成绩带到不同的表格里，一行一行地找。</p>
+<p>既然每一场都要重复这一步，能不能只填一次成绩，让网站把适用的标准挑出来？这就是“直通”页要做的事。</p>
+<h2>那两分钟是怎么算出来的</h2>
+<p>把课程版收录的厦马男子全马标准和这名跑者的成绩放在一起，就能看出问题。</p>
+<table><tr><th>档案里的年龄</th><th>适用标准</th><th>课程版应该怎样回答</th></tr><tr><td>未填写</td><td>尚不能确定</td><td>请先填写年龄</td></tr><tr><td>29 岁</td><td>3 小时 00 分</td><td>还差 2 分钟</td></tr><tr><td>30 岁</td><td>3 小时 05 分</td><td>比标准快 3 分钟</td></tr></table>
+<aside><label for="age">试一试　固定全马成绩为 3 小时 02 分，只改年龄</label><select id="age" style="font:inherit;padding:.4rem;margin:12px 14px 12px 0"><option value="">未填写</option><option value="29">29 岁</option><option value="30">30 岁</option></select><output id="result" for="age" aria-live="polite">请先填写年龄</output><p><small>仅比较样例中的男子全马用时，不判断最终资格。</small></p></aside>
+<p>同样一份成绩，年龄只差一岁，结论就反了。旧代码在年龄为空时，默认取成绩表的第一行。3 小时 02 分减去 3 小时，确实差两分钟。可跑者从来没说过自己属于第一组。</p>
+<p>如果他恰好 30 岁，看到这行字，也许就关掉了页面。所有数字都能在规程里找到，页面却有可能让他错过一个值得继续了解的报名机会。</p>
+<h2>把一个问题拆成两个判断</h2>
+<p>回头看，“输入成绩，显示离直通线还差多少”这条需求漏掉了一个前提。系统得先知道哪条线适用于眼前的人，才谈得上计算差距。</p>
+<p>最省事的改法是把年龄设成必填项。可无锡马拉松在项目收录的这条规则里，男子全马和半马各有一条标准，两项成绩中有一项达线就满足用时要求，不需要先选年龄组。为了修好厦马，让只看无锡的人也必须填年龄，又多出了一道没必要的手续。</p>
+<p>我把判断放到了每场比赛自己的规则里。遇到按年龄分组的赛事，缺少年龄就提示补填。能直接按项目比较的赛事照常计算。遇到只有文字说明、没有可用成绩线的赛事，就把条件展示给跑者，留给他进一步核对。</p>
+<p>这也决定了代码怎么分工。“直通”列表和赛事详情都要回答同一个问题，所以它们都调用同一个比较函数 compareQual。函数负责判断能不能比较、适用哪一组、相差多少秒。列表用一句短提示，详情页有空间写出完整的组别和标准。以后调整选组规则，只需要改一处。</p>
+<h2>怎么知道这次真的改对了</h2>
+<p>我用同一个 3 小时 02 分的成绩，分别让年龄留空、填 29 岁、填 30 岁。我把旧程序的返回值和上表逐项对照，又在浏览器里打开修改后的课程版，分别检查“直通”列表和厦马详情。</p>
+<p>年龄留空时，列表显示“请先填写年龄”，详情解释为什么需要年龄。填 29 岁，两处都显示还差两分钟。改成 30 岁，两处都显示比标准快了三分钟。三个例子里，我最在意的是第一个。只测后两个，旧版一样能通过。</p>
+<p>这次我用 Codex 辅助整理代码和编写测试。有了工具，列出十几组成绩、逐一检查秒数很快。更费心的是决定哪些例子值得测。要是每个测试档案都填好了年龄，生成再多组成绩，也发现不了这个问题。</p>
+<h2>回到开头的跑者</h2>
+<p>现在我会先问他属于哪个年龄组。假如他 30 岁，按这份样例，他的用时比对应标准快了 3 分钟。接下来还得核对这次成绩取得的日期、赛事认证和名额规则。网站能帮他找到值得查的那一条规程，最后的资格由组委会审核。</p>
+<p>十月那篇文章里，我给自己写下的第一条习惯是，开始编码前先明确需求和验收标准。做完这个项目，我会在每条验收标准后多问一句“用户少填了什么，软件就不该给出结论？”</p>
+<p><small>文中的成绩和年龄为测试样例，规则取自课程版 2026 年 12 月 13 日保存的赛事资料。公开网站会继续更新，参赛请以当届官方规程为准。</small></p>
 </article></main><footer>开发札记 · 工程实践 01<a href="#">回到顶部 ↑</a></footer>
-<script>const slider=document.querySelector('input'),out=document.querySelector('output');slider.oninput=()=>{const x=Number(slider.value),t=4200+x;out.value='1:'+String(Math.floor(t/60)%60).padStart(2,'0')+':'+String(t%60).padStart(2,'0')+'　'+(x===0?'刚好达线':x>0?'还差 '+x+' 秒':'已达线，快 '+(-x)+' 秒')}</script></body></html>
+<script>const age=document.querySelector("#age"),result=document.querySelector("#result");age.onchange=()=>{if(!age.value){result.textContent="请先填写年龄";return}const gap=182-(Number(age.value)<=29?180:185);result.textContent=gap>0?"还差 "+gap+" 分钟":"比标准快 "+(-gap)+" 分钟"}</script></body></html>
